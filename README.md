@@ -41,3 +41,10 @@ cargo test
 
 ## Ayar & Önbellek Dosyaları
 Ayarlar ve önbellek otomatik olarak `%APPDATA%\com.fxpulse.desktop\` altında saklanır.
+
+## İmzalama ve Kurulum
+```powershell
+cargo build --release
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+Exe'yi kendinden imzalı sertifika ile imzalar, `%LOCALAPPDATA%\Programs\FX Pulse\` altına kurar, masaüstü ve Başlat menüsü kısayollarını oluşturur.
