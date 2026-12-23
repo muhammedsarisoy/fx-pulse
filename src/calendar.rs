@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI64, Ordering};
 use tauri::AppHandle;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,6 +30,11 @@ pub struct CalendarSnapshot {
     pub provider: String, // "ForexFactory" | "TradingView" (backup)
     pub updated_at: String,
     pub error: Option<String>,
+    /// Last successful and last attempted ForexFactory request, kept across restarts
+    #[serde(default)]
+    pub ff_fetched_ms: i64,
+    #[serde(default)]
+    pub ff_tried_ms: i64,
 }
 
 impl Default for CalendarSnapshot {
@@ -40,6 +44,8 @@ impl Default for CalendarSnapshot {
             provider: String::new(),
             updated_at: String::new(),
             error: None,
+            ff_fetched_ms: 0,
+            ff_tried_ms: 0,
         }
     }
 }
@@ -292,10 +298,15 @@ fn country_to_currency(country: &str) -> String {
 }
 
 const FF_REFRESH_MS: i64 = 15 * 60 * 1000;
-static LAST_FF_FETCH_MS: AtomicI64 = AtomicI64::new(0);
+/// Pause after a failed request; ForexFactory answers 429 to quick retries
+const FF_RETRY_MS: i64 = 5 * 60 * 1000;
 
 /// `previous` lets the ForexFactory list survive short outages. The list rarely changes,
 /// so it is requested every 15 minutes while released values refresh each time.
+fn within(then_ms: i64, now_ms: i64, span_ms: i64) -> bool {
+    (0..span_ms).contains(&(now_ms - then_ms))
+}
+
 pub async fn fetch_calendar(
     client: &reqwest::Client,
     previous: &CalendarSnapshot,
@@ -308,17 +319,21 @@ pub async fn fetch_calendar(
         .cloned()
         .collect();
     let saved_is_current = saved.iter().any(|e| e.timestamp_ms > now);
-    let fresh_enough = now - LAST_FF_FETCH_MS.load(Ordering::Relaxed) < FF_REFRESH_MS;
+    let ff_fresh = saved_is_current && within(previous.ff_fetched_ms, now, FF_REFRESH_MS);
+    let ff_waiting = !ff_fresh && within(previous.ff_tried_ms, now, FF_RETRY_MS);
+    let ff_requested = !ff_fresh && !ff_waiting;
 
     let ff_task = async {
-        if saved_is_current && fresh_enough {
+        if ff_fresh {
             return Ok(saved.clone());
+        }
+        if ff_waiting {
+            return Err("ForexFactory was asked moments ago".to_string());
         }
         let events = fetch_forexfactory(client).await?;
         if events.is_empty() {
             return Err("ForexFactory returned no events".to_string());
         }
-        LAST_FF_FETCH_MS.store(now, Ordering::Relaxed);
         // Keep results already received in case TradingView is down right now
         Ok(events
             .into_iter()
@@ -333,6 +348,9 @@ pub async fn fetch_calendar(
     };
     let (ff, tv) = tokio::join!(ff_task, fetch_tradingview(client));
 
+    let ff_tried_ms = if ff_requested { now } else { previous.ff_tried_ms };
+    let ff_fetched_ms = if ff_requested && ff.is_ok() { now } else { previous.ff_fetched_ms };
+
     let ff = match ff {
         Err(_) if saved_is_current => Ok(saved.clone()),
         other => other,
@@ -342,6 +360,8 @@ pub async fn fetch_calendar(
         provider: provider.into(),
         updated_at: Utc::now().to_rfc3339(),
         error: error.map(Into::into),
+        ff_fetched_ms,
+        ff_tried_ms,
     };
 
     match (ff, tv) {
@@ -645,6 +665,16 @@ mod tests {
         assert_eq!(merged[0].impact, "low");
         assert_eq!(merged[0].actual.as_deref(), Some("0.5%"));
         assert_eq!(merged[0].actual_status.as_deref(), Some("better"));
+    }
+
+    #[test]
+    fn old_cache_without_request_times_still_loads() {
+        let raw = r#"{"events":[],"provider":"ForexFactory","updated_at":"","error":null}"#;
+        let snap: CalendarSnapshot = serde_json::from_str(raw).unwrap();
+        assert_eq!((snap.ff_fetched_ms, snap.ff_tried_ms), (0, 0));
+        assert!(!within(snap.ff_tried_ms, 1_700_000_000_000, FF_RETRY_MS));
+        assert!(within(1_000, 2_000, 5_000));
+        assert!(!within(9_000, 2_000, 5_000), "a clock set back must not block requests");
     }
 
     #[test]

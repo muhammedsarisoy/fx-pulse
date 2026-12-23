@@ -540,7 +540,9 @@ function renderSettings() {
   $("chkNotifyEnabled").checked = cfg.notify_enabled;
   $("selNotifyMins").value = String(cfg.notify_minutes_before);
   $("chkNotifyMedium").checked = cfg.notify_impacts.includes("medium");
-  $("selNotifyMins").disabled = $("chkNotifyMedium").disabled = !cfg.notify_enabled;
+  $("chkNotifyRelease").checked = cfg.notify_release;
+  $("selNotifyMins").disabled = !cfg.notify_enabled;
+  $("chkNotifyMedium").disabled = !cfg.notify_enabled && !cfg.notify_release;
 
   // Always rebuilt: a checkbox click changes state that the HTML cache cannot see.
   $("managedAccountsList").innerHTML = cfg.x_accounts
@@ -554,7 +556,13 @@ function renderSettings() {
     .join("");
 }
 
+async function loadAutostart() {
+  const enabled = await call("get_autostart");
+  if (enabled !== undefined) $("chkAutostart").checked = enabled;
+}
+
 function openSettings(open) {
+  if (open) loadAutostart();
   $("settingsDrawer").hidden = !open;
   (open ? $("btnCloseSettings") : $("btnSettings")).focus();
 }
@@ -723,6 +731,11 @@ function bindEvents() {
   $("chkNotifyMedium").addEventListener("change", (e) =>
     saveConfig({ notify_impacts: e.target.checked ? ["high", "medium"] : ["high"] })
   );
+  $("chkNotifyRelease").addEventListener("change", (e) => saveConfig({ notify_release: e.target.checked }));
+  $("chkAutostart").addEventListener("change", async (e) => {
+    await call("set_autostart", { enabled: e.target.checked });
+    loadAutostart();
+  });
   $("btnTestNotify").addEventListener("click", () => call("test_notification"));
   $("btnDockCorner").addEventListener("click", () => call("dock_popup"));
 

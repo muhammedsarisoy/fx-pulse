@@ -19,6 +19,7 @@ pub struct AppConfig {
     pub impacts: Vec<String>,
     pub date_range: String, // "upcoming" | "today" | "tomorrow" | "week"
     pub notify_enabled: bool,
+    pub notify_release: bool,
     pub notify_minutes_before: i64,
     pub notify_impacts: Vec<String>,
     pub pinned: bool,
@@ -26,6 +27,7 @@ pub struct AppConfig {
     pub calendar_refresh_secs: u64,
     pub x_fetch_mode: String, // "combined" | "profiles"
     pub active_tab: String,   // "calendar" | "earnings" | "feed" | "split"
+    pub autostart_initialized: bool, // start with Windows was switched on once; the user decides after that
 }
 
 impl Default for AppConfig {
@@ -72,6 +74,7 @@ impl Default for AppConfig {
             impacts: vec!["high".into(), "medium".into(), "low".into(), "holiday".into()],
             date_range: "upcoming".into(),
             notify_enabled: true,
+            notify_release: true,
             notify_minutes_before: 15,
             notify_impacts: vec!["high".into()],
             pinned: false,
@@ -79,6 +82,7 @@ impl Default for AppConfig {
             calendar_refresh_secs: 120,
             x_fetch_mode: "combined".into(),
             active_tab: "calendar".into(),
+            autostart_initialized: false,
         }
     }
 }

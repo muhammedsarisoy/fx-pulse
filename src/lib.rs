@@ -15,9 +15,13 @@ use std::sync::Mutex as StdMutex;
 use std::time::Duration;
 use tauri::menu::CheckMenuItem;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::{Mutex, RwLock};
 use x_fetcher::{FeedSnapshot, check_x_auth, clear_x_cookies, fetch_tweets, load_feed_cache, save_feed_cache};
+
+/// Passed by the Windows startup entry so the popup stays in the tray after sign-in
+const HIDDEN_ARG: &str = "--hidden";
 
 pub struct AppState {
     pub config: RwLock<AppConfig>,
@@ -235,6 +239,18 @@ async fn get_earnings(state: State<'_, AppState>) -> Result<earnings::EarningsSn
 }
 
 #[tauri::command]
+fn get_autostart(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    let autostart = app.autolaunch();
+    if enabled { autostart.enable() } else { autostart.disable() }.map_err(|e| e.to_string())?;
+    autostart.is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn test_notification(app: AppHandle) -> Result<(), String> {
     notifier::send_test_notification(&app)
 }
@@ -339,12 +355,21 @@ pub async fn trigger_full_refresh(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must be the first plugin: a second launch only brings up the running window
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            window::show_main_window(app, false);
+        }))
+        .plugin(tauri_plugin_autostart::Builder::new().arg(HIDDEN_ARG).build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
-            let cfg = load_config(&handle);
+            let mut cfg = load_config(&handle);
+            if !cfg!(debug_assertions) && !cfg.autostart_initialized && handle.autolaunch().enable().is_ok() {
+                cfg.autostart_initialized = true;
+                let _ = save_config(&handle, &cfg);
+            }
             let cached_cal = load_calendar_cache(&handle);
             let cached_feed = load_feed_cache(&handle);
 
@@ -354,13 +379,14 @@ pub fn run() {
                 .expect("failed to create HTTP client");
 
             let initial_pinned = cfg.pinned;
+            let known_releases = notifier::known_releases(&cached_cal.events);
             let state = AppState {
                 config: RwLock::new(cfg),
                 calendar: RwLock::new(cached_cal),
                 feed: RwLock::new(cached_feed),
                 http_client,
                 x_fetch_lock: Mutex::new(()),
-                notified_ids: StdMutex::new(HashSet::new()),
+                notified_ids: StdMutex::new(known_releases),
                 pinned_flag: AtomicBool::new(initial_pinned),
                 last_show_ms: AtomicU64::new(window::now_ms()),
                 last_blur_hide_ms: AtomicU64::new(0),
@@ -380,8 +406,10 @@ pub fn run() {
             if let Some(main_win) = app.get_webview_window("main") {
                 window::dock_bottom_right(&main_win);
                 let _ = main_win.set_always_on_top(true);
-                let _ = main_win.show();
-                let _ = main_win.set_focus();
+                if !std::env::args().any(|a| a == HIDDEN_ARG) {
+                    let _ = main_win.show();
+                    let _ = main_win.set_focus();
+                }
 
                 let win_app = handle.clone();
                 main_win.on_window_event(move |event| match event {
@@ -421,8 +449,14 @@ pub fn run() {
                 loop {
                     let secs = {
                         let state = cal_handle.state::<AppState>();
-                        let guard = state.config.read().await;
-                        guard.calendar_refresh_secs
+                        let cfg = state.config.read().await.clone();
+                        let calendar = state.calendar.read().await;
+                        // Look for a just-released result more often so its notification is timely
+                        if notifier::awaiting_release(&cfg, &calendar.events, window::now_ms() as i64) {
+                            20
+                        } else {
+                            cfg.calendar_refresh_secs
+                        }
                     };
                     tokio::time::sleep(Duration::from_secs(secs)).await;
                     refresh_calendar_inner(cal_handle.clone()).await;
@@ -493,6 +527,8 @@ pub fn run() {
             refresh_x_feed,
             refresh_all,
             get_earnings,
+            get_autostart,
+            set_autostart,
             test_notification,
             open_external_url
         ])
