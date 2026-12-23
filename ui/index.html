@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FX Pulse</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar" data-tauri-drag-region>
+      <nav class="tabs" aria-label="View">
+        <button class="tab" data-tab="calendar">Calendar</button>
+        <button class="tab" data-tab="earnings">Earnings</button>
+        <button class="tab" data-tab="feed">X feed</button>
+        <button class="tab" data-tab="split" title="Calendar and X feed together">Both</button>
+      </nav>
+      <div class="actions">
+        <button class="icon-btn" id="btnRefresh" title="Refresh" aria-label="Refresh">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+        <button class="icon-btn" id="btnPin" aria-pressed="false" title="Keep open when clicking outside" aria-label="Keep open">
+          <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 7 4 4v3H6v-3l4-4z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnSettings" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+        </button>
+        <button class="icon-btn" id="btnHide" title="Hide (Esc)" aria-label="Hide">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="content" id="contentArea" data-mode="calendar">
+      <section class="panel panel-calendar" aria-label="Economic calendar">
+        <div class="next" id="nextEvent" hidden>
+          <div class="next-text">
+            <div class="next-label">Next high-impact event</div>
+            <div class="next-title" id="nextEventTitle"></div>
+            <div class="next-meta" id="nextEventMeta"></div>
+          </div>
+          <div class="next-countdown" id="nextEventCountdown"></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="ranges" id="dateRangeGroup">
+            <button data-range="upcoming">Upcoming</button>
+            <button data-range="today">Today</button>
+            <button data-range="tomorrow">Tomorrow</button>
+            <button data-range="week">This week</button>
+          </div>
+          <button class="btn" id="btnFilter" aria-expanded="false" aria-controls="filterPanel">Filter</button>
+        </div>
+
+        <div class="filters" id="filterPanel" hidden>
+          <div class="filter-label">Impact</div>
+          <div class="chips" id="impactGroup">
+            <button class="chip" data-impact="high"><i class="dot high"></i>High</button>
+            <button class="chip" data-impact="medium"><i class="dot medium"></i>Medium</button>
+            <button class="chip" data-impact="low"><i class="dot low"></i>Low</button>
+            <button class="chip" data-impact="holiday"><i class="dot holiday"></i>Holiday</button>
+          </div>
+          <div class="filter-label">Currency</div>
+          <div class="chips" id="currencyGroup"></div>
+          <p class="hint">Notifications also follow the currencies you select.</p>
+        </div>
+
+        <div class="list" id="calendarList"><div class="empty">Loading calendar…</div></div>
+      </section>
+
+      <section class="panel panel-earnings" aria-label="US earnings">
+        <div class="toolbar">
+          <div class="ranges" id="earningsView">
+            <button data-view="upcoming">Upcoming</button>
+            <button data-view="results">Results</button>
+          </div>
+          <span class="status" title="Chip and technology companies trading at least $2B a day on average">Most traded tech</span>
+        </div>
+        <div class="list" id="earningsList"><div class="empty">Loading earnings…</div></div>
+      </section>
+
+      <section class="panel panel-feed" aria-label="X feed">
+        <div class="toolbar">
+          <select id="accountFilter" aria-label="Show posts from"></select>
+          <span class="status" id="feedStatus" role="status"></span>
+        </div>
+        <div class="list" id="feedList"><div class="empty">Loading…</div></div>
+      </section>
+    </main>
+
+    <aside class="settings" id="settingsDrawer" aria-label="Settings" hidden>
+      <div class="settings-head">
+        <h1>Settings</h1>
+        <button class="btn" id="btnCloseSettings">Done</button>
+      </div>
+      <div class="settings-body">
+        <section>
+          <h2>Notifications</h2>
+          <label class="row">
+            <span>Notify me before high-impact events</span>
+            <input type="checkbox" class="switch" id="chkNotifyEnabled" />
+          </label>
+          <label class="row">
+            <span>Include medium-impact events</span>
+            <input type="checkbox" class="switch" id="chkNotifyMedium" />
+          </label>
+          <label class="row">
+            <span>How early</span>
+            <select id="selNotifyMins">
+              <option value="5">5 minutes</option>
+              <option value="10">10 minutes</option>
+              <option value="15">15 minutes</option>
+              <option value="30">30 minutes</option>
+            </select>
+          </label>
+          <div class="row">
+            <span>Test notifications</span>
+            <button class="btn" id="btnTestNotify">Send test</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>X accounts</h2>
+          <div class="row">
+            <span id="xSessionText">Not logged in to X</span>
+            <button class="btn" id="btnXSession">Log in</button>
+          </div>
+          <div id="managedAccountsList"></div>
+          <form class="add-row" id="addAccountForm">
+            <input type="text" id="handleInput" placeholder="@username" aria-label="X account to add" autocomplete="off" spellcheck="false" />
+            <button type="submit" class="btn primary">Add</button>
+          </form>
+          <label class="row">
+            <span>Refresh every</span>
+            <select id="selXInterval">
+              <option value="60">1 minute</option>
+              <option value="90">1.5 minutes</option>
+              <option value="120">2 minutes</option>
+              <option value="300">5 minutes</option>
+            </select>
+          </label>
+          <label class="row">
+            <span>Loading method<small>Choose “One by one” if posts are missing.</small></span>
+            <select id="selXMode">
+              <option value="combined">Fast</option>
+              <option value="profiles">One by one</option>
+            </select>
+          </label>
+        </section>
+
+        <section>
+          <h2>Window</h2>
+          <div class="row">
+            <span>Show or hide</span>
+            <span class="muted">Ctrl + Shift + F</span>
+          </div>
+          <div class="row">
+            <span>Move window to bottom right</span>
+            <button class="btn" id="btnDockCorner">Move</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <div class="toast" id="toast" role="alert" hidden></div>
+  </div>
+  <script src="flags.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

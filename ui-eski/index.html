@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FX Pulse</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Draggable Top Titlebar -->
+    <header class="topbar" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <span class="pulse-dot" id="liveDot"></span>
+        <span class="brand-name" data-tauri-drag-region>FX PULSE</span>
+        <span class="clock-pill" id="liveClock">--:--:--</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btnRefresh" title="Şimdi Yenile (Takvim + X)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnPin" title="Üstte Sabitle (Pin)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 17v5"/>
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnSettings" title="Ayarlar">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnHide" title="Tepsiye Gizle (Esc)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Sticky Next High-Impact Countdown Banner -->
+    <div class="next-event-bar" id="nextEventBar">
+      <div class="next-event-left">
+        <span class="impact-dot high"></span>
+        <span class="next-event-cur" id="nextEventCur">---</span>
+        <span class="next-event-title" id="nextEventTitle">Yüksek etkili veri bekleniyor...</span>
+      </div>
+      <div class="next-event-countdown" id="nextEventCountdown">--:--</div>
+    </div>
+
+    <!-- Primary Mode Tabs -->
+    <nav class="mode-tabs">
+      <button class="tab-btn active" data-tab="calendar" id="tabBtnCalendar">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="18" rx="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>Ekonomik Takvim</span>
+        <span class="tab-count" id="calCount">0</span>
+      </button>
+      <button class="tab-btn" data-tab="feed" id="tabBtnFeed">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+        </svg>
+        <span>X Akışı</span>
+        <span class="tab-count" id="feedCount">0</span>
+      </button>
+      <button class="tab-btn" data-tab="split" id="tabBtnSplit" title="Takvim + X Akışı birlikte">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+        </svg>
+        <span>İkili</span>
+      </button>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="content-area" id="contentArea" data-mode="calendar">
+      <!-- PANEL 1: ECONOMIC CALENDAR -->
+      <section class="panel panel-calendar" id="panelCalendar">
+        <div class="filter-toolbar">
+          <div class="filter-row">
+            <div class="segmented" id="dateRangeGroup">
+              <button class="seg-btn active" data-range="upcoming">Yaklaşan</button>
+              <button class="seg-btn" data-range="today">Bugün</button>
+              <button class="seg-btn" data-range="tomorrow">Yarın</button>
+              <button class="seg-btn" data-range="week">Bu Hafta</button>
+            </div>
+            <div class="impact-filters" id="impactGroup">
+              <button class="impact-chip high active" data-impact="high" title="Yüksek Etki">
+                <span class="bars"><i></i><i></i><i></i></span> Yüksek
+              </button>
+              <button class="impact-chip medium active" data-impact="medium" title="Orta Etki">
+                <span class="bars"><i></i><i></i></span> Orta
+              </button>
+              <button class="impact-chip low active" data-impact="low" title="Düşük Etki">
+                <span class="bars"><i></i></span> Düşük
+              </button>
+            </div>
+          </div>
+          <div class="currency-strip" id="currencyStrip"></div>
+        </div>
+
+        <div class="cal-col-header">
+          <span class="col-time">SAAT</span>
+          <span class="col-cur">DÖVİZ</span>
+          <span class="col-imp">ETKİ</span>
+          <span class="col-title">EKONOMİK VERİ</span>
+          <span class="col-vals">AÇIK / BEKL / ÖNC</span>
+        </div>
+
+        <div class="scroll-list" id="calendarList">
+          <div class="empty-state">Ekonomik takvim yükleniyor...</div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: X FEED -->
+      <section class="panel panel-feed" id="panelFeed">
+        <!-- Quick Account Bar & Add Input -->
+        <div class="x-toolbar">
+          <div class="x-auth-strip" id="xAuthStrip">
+            <div class="x-status-left">
+              <span class="status-badge offline" id="xStatusBadge">X Bağlı Değil</span>
+              <span class="x-meta" id="xLastSync">Henüz çekilmedi</span>
+            </div>
+            <div class="x-status-actions">
+              <button class="btn-xs primary" id="btnXLogin">X'e Giriş Yap</button>
+              <button class="btn-xs" id="btnXRefresh" title="Sadece X akışını yenile">Yenile</button>
+            </div>
+          </div>
+
+          <div class="x-account-bar">
+            <div class="account-chips" id="accountChips"></div>
+            <form class="quick-add-form" id="quickAddAccountForm">
+              <input type="text" id="quickHandleInput" placeholder="@hesap ekle..." autocomplete="off" spellcheck="false" />
+              <button type="submit" class="btn-add" title="Hesap Ekle">+</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="scroll-list" id="feedList">
+          <div class="empty-state">Yükleniyor...</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Settings Overlay Drawer -->
+    <aside class="settings-drawer hidden" id="settingsDrawer">
+      <div class="drawer-header">
+        <h2>Ayarlar</h2>
+        <button class="icon-btn" id="btnCloseSettings" title="Kapat">✕</button>
+      </div>
+      <div class="drawer-body">
+        <!-- X Accounts Management -->
+        <div class="setting-section">
+          <h3>Takip Edilen X Hesapları</h3>
+          <p class="setting-hint">Aktif hesapların gönderileri uygulama içi X oturumunla doğrudan çekilir.</p>
+          <form class="add-account-row" id="settingsAddAccountForm">
+            <input type="text" id="settingsHandleInput" placeholder="örn: FirstSquawk veya @CNBC" autocomplete="off" spellcheck="false" />
+            <button type="submit" class="btn-sm primary">Ekle</button>
+          </form>
+          <div class="managed-accounts" id="managedAccountsList"></div>
+        </div>
+
+        <!-- X Fetch Settings -->
+        <div class="setting-section">
+          <h3>X Oturumu ve Çekim Modu</h3>
+          <div class="setting-row">
+            <label for="selXMode">Çekim Yöntemi</label>
+            <select id="selXMode">
+              <option value="combined">Hızlı Birleşik Akış (Önerilen)</option>
+              <option value="profiles">Tek Tek Profil Tarama</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="selXInterval">X Yenileme Aralığı</label>
+            <select id="selXInterval">
+              <option value="60">Her 60 saniye</option>
+              <option value="90">Her 90 saniye (Önerilen)</option>
+              <option value="120">Her 2 dakika</option>
+              <option value="300">Her 5 dakika</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button class="btn-sm primary" id="btnSettingsXLogin">X Hesabına Giriş Yap</button>
+            <button class="btn-sm danger" id="btnSettingsXLogout">X Oturumunu Kapat</button>
+          </div>
+        </div>
+
+        <!-- Notifications -->
+        <div class="setting-section">
+          <h3>Ekonomik Veri Bildirimleri (Windows)</h3>
+          <div class="setting-row">
+            <label for="chkNotifyEnabled">Yüksek Etkili Veri Öncesi Bildir</label>
+            <input type="checkbox" id="chkNotifyEnabled" class="toggle" />
+          </div>
+          <div class="setting-row">
+            <label for="selNotifyMins">Bildirim Zamanı</label>
+            <select id="selNotifyMins">
+              <option value="5">5 dakika kala</option>
+              <option value="10">10 dakika kala</option>
+              <option value="15">15 dakika kala (Önerilen)</option>
+              <option value="30">30 dakika kala</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="chkNotifyMedium">Orta Etkili Verileri de Bildir</label>
+            <input type="checkbox" id="chkNotifyMedium" class="toggle" />
+          </div>
+          <div class="btn-row">
+            <button class="btn-sm" id="btnTestNotify">Test Bildirimi Gönder</button>
+          </div>
+        </div>
+
+        <!-- Window & Shortcut -->
+        <div class="setting-section">
+          <h3>Pencere & Kısayol</h3>
+          <div class="info-box">
+            <div><strong>Global Kısayol:</strong> <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></div>
+            <div><strong>Pop-up Davranışı:</strong> Sabitli değilken dışarı tıklayınca tepsiye gizlenir.</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-sm" id="btnDockCorner">Sağ Alt Köşeye Yasla</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Status Footer -->
+    <footer class="statusbar">
+      <div class="status-left">
+        <span id="calProviderLabel">Kaynak: --</span>
+      </div>
+      <div class="status-right">
+        <span id="shortcutHint">Ctrl+Shift+F</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
